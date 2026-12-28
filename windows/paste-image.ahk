@@ -1,9 +1,10 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
+#Include lib\Target.ahk
 
 CONFIG := A_ScriptDir "\config.ini"
 if !FileExist(CONFIG) {
-    MsgBox("Run windows\install.ps1 -HostName YOUR_SSH_ALIAS first.", "SSH Image Paste")
+    MsgBox("Run windows\install.ps1 first.", "SSH Image Paste")
     ExitApp()
 }
 HOST := IniRead(CONFIG, "ssh-image-paste", "HostName", "")
@@ -22,7 +23,7 @@ if !RegExMatch(HOST, "^[A-Za-z0-9][A-Za-z0-9_.@-]*$")
 PS1 := A_ScriptDir "\paste-image.ps1"
 OUT := A_Temp "\ssh-image-paste-" ProcessExist() ".out"
 busy := false
-A_IconTip := "SSH Image Paste | " HOST " | Alt+V"
+A_IconTip := "SSH Image Paste | " (HOST = "auto" ? "Auto [SSH:*]" : "Fixed " HOST) " | Alt+V"
 
 ClipHasImage() {
     return DllCall("IsClipboardFormatAvailable", "UInt", 8)
@@ -46,20 +47,33 @@ $!v:: {
         Send("{Alt down}v{Alt up}")
         return
     }
+    targetWindow := TargetActive()
+    if !targetWindow
+        return
+    targetHost := HOST
     busy := true
-    targetWindow := WinExist("A")
     try {
+        if HOST = "auto" {
+            targetHost := SshHostFromTitle(WinGetTitle("A"))
+            if !WinActive("ahk_id " targetWindow)
+                return
+            if targetHost = "" {
+                Send("{Alt down}v{Alt up}")
+                return
+            }
+        }
         try FileDelete(OUT)
         command := Format('powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File "{1}" -HostName "{2}" -Mode "{3}" -Display "{4}" -RemoteHelper "{5}" -OutFile "{6}"',
-            PS1, HOST, MODE, DISPLAY_NO, REMOTE_HELPER, OUT)
+            PS1, targetHost, MODE, DISPLAY_NO, REMOTE_HELPER, OUT)
         result := RunWait(command, , "Hide")
         if result != 0 {
-            Notify("Upload failed (" result "). See %LOCALAPPDATA%\ssh-image-paste\paste-image.log")
+            Notify("Upload to " targetHost " failed (" result "). See %LOCALAPPDATA%\ssh-image-paste\paste-image.log")
             return
         }
         KeyWait("Alt", "T2")
-        if !WinActive("ahk_id " targetWindow) {
-            Notify("Uploaded. Return to the original CLI input and press Alt+V again.")
+        if !WinActive("ahk_id " targetWindow)
+            || (HOST = "auto" && !(SshHostFromTitle(WinGetTitle("A")) == targetHost)) {
+            Notify("Uploaded to " targetHost ". Return to the original CLI input and press Alt+V again.")
             return
         }
         if MODE = "path" {
@@ -70,7 +84,7 @@ $!v:: {
             Send("{Alt down}v{Alt up}")
         }
     } catch as err {
-        Notify("Image paste failed: " err.Message)
+        Notify("Image paste failed for " targetHost ": " err.Message)
     } finally {
         busy := false
         try FileDelete(OUT)

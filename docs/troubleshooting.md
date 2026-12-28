@@ -53,7 +53,8 @@ ssh -o BatchMode=yes -o ClearAllForwardings=yes myserver "echo ok"
 - 正式版 VS Code 默认进程名是 `Code.exe`；Insiders 必须更改 AppExe。
 - 剪贴板必须真有图片。复制图片文件和复制图片像素不是一回事；先用 `Win+Shift+S` 测试。
 - 请聚焦远程 CLI 的输入框，不能停在编辑器、命令面板或本地 shell。
-- 配置中的 HostName 是固定上传目标，和当前 VS Code 连接必须一致。
+- 托盘显示 `Auto [SSH:*]` 时，检查标题中是否有且只有一个 `[SSH: myserver]` 标记。没有有效标记时只透传 Alt+V。若自定义了 `window.title`，可先在 VS Code 设置里重置该项，确认标题显示 SSH 别名。
+- 用标题中的实际别名验证免密 SSH 和远程 helper。托盘显示 `Fixed` 时，检查配置中的别名是否与目标主机一致。修改配置后重启热键脚本。
 - 图片已上传但 CLI 没附件：确认它的该版本支持原生 Alt+V X11 贴图，检查 CLI 环境；其他工具可能使用不同快捷键。
 - Alt+V 与 Ctrl+V 的行为由终端/CLI共同决定。本项目没有修改 VS Code 或 Windows Terminal 的 Ctrl+V 绑定。
 
