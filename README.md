@@ -127,6 +127,8 @@ ssh myserver "echo ok"
 
 首次连接时自己核对服务器指纹。配置好 SSH 密钥后，这条命令应不需要输入密码。脚本启用了 `BatchMode=yes` 和严格主机密钥检查，不会在后台等待密码或自动接受未知指纹。
 
+使用多台服务器时，在每台服务器上安装 helper，分别验证 SSH 别名，并用相同别名从 VS Code Remote-SSH 连接。默认自动模式在按键时才知道目标，安装器会跳过单机 SSH 检查。
+
 ### 3. Windows：安装 AutoHotkey v2、创建快捷方式
 
 在 Windows 克隆仓库并进入目录：
@@ -135,7 +137,7 @@ ssh myserver "echo ok"
 git clone https://github.com/IdKomorebi/ssh-image-paste.git
 cd ssh-image-paste
 winget install --id AutoHotkey.AutoHotkey --exact
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\install.ps1 -HostName myserver -Display :99 -Start
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\install.ps1 -Start
 ```
 
 这会创建未被 Git 跟踪的 `windows/config.ini`、桌面的 **SSH Image Paste** 快捷方式，并启动后台热键。`-ExecutionPolicy Bypass` 仅用于本次脚本进程，不修改系统执行策略。
@@ -170,17 +172,19 @@ printf 'DISPLAY=%s\nXAUTHORITY=%s\n' "$DISPLAY" "$XAUTHORITY"
 
 ```ini
 [ssh-image-paste]
-HostName=myserver
+HostName=auto
 Mode=clipboard
 Display=:99
 RemoteHelper=~/.local/bin/ssh-image-paste-server
 AppExe=Code.exe
 ```
 
+- **自动选择主机（默认）**。设置 `HostName=auto` 后，每次按 Alt+V 时，脚本从当前窗口标题的 `[SSH: myserver]` 读取目标 `myserver`。切换窗口无需重启。没有图片、没有有效标记或出现多个标记时，只透传 Alt+V，不上传。
+- **固定主机**。保留已有的 `HostName=myserver` 或安装时指定 `-HostName myserver`。此时只要剪贴板有图片，即使在本地 VS Code 窗口也会上传到指定主机。安装器会检查该主机的 SSH 连接。
 - **clipboard（默认）**：上传到专用远程剪贴板，随后发送 CLI 原生 Alt+V。本机图片剪贴板保持不变。
 - **path（可选）**：写入服务器 `~/.cache/ssh-image-paste/images/`，将绝对路径放入本机文字剪贴板后发送 Ctrl+V。终端与 CLI 是否把粘贴路径变成附件取决于其版本和 bracketed paste 支持；它不等于通用附件接口。
 
-每个热键实例固定使用配置中的一个主机，不会自动识别 VS Code 当前连接的是哪台服务器。热键作用范围是目标 VS Code **窗口**，不自动识别终端/编辑器焦点；请在对应主机的 CLI 输入框使用。上传期间切换窗口会阻止后续自动发送按键。
+自动模式只读取标题，不检查终端里手动执行的 `ssh` 或跳板连接。文件名和工作区名称也可以出现在标题中，请核对唯一的 `[SSH: …]` 标记，尤其是打开不熟悉的项目时。自定义 `window.title` 隐藏了标记时，可恢复 VS Code 默认标题。热键作用于整个 VS Code **窗口**，请在目标 CLI 输入框使用。上传结束时若焦点窗口或自动识别的主机已变，脚本不会继续发送按键。
 
 其他显示号、其他安装位置与配置参数见脚本的 `-?` / `--help`。
 
@@ -219,7 +223,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\windows-smoke.ps
 bash tests/server-smoke.sh
 ```
 
-包含 Windows 二进制传输和参数边界测试，以及 Linux 安装、并发启动、PNG 读回、非法输入、权限、X11 认证、显示冲突和重启测试。GitHub Actions 运行相同检查。
+Windows 测试检查二进制传输和参数边界，检测到标准路径下的 AutoHotkey v2 时还会检查脚本语法和标题解析。Linux 测试覆盖安装、并发启动、PNG 读回、非法输入、权限、X11 认证、显示冲突和重启。
 
 服务器 helper 安装完成后，还可以在空闲的测试显示号上验证完整 SSH 往返；它只生成合成图片，不读取本机剪贴板，会覆盖所选测试显示号的图片：
 

@@ -6,6 +6,19 @@ foreach ($file in (Get-ChildItem -LiteralPath (Join-Path $root 'windows') -Recur
     if ($parseErrors.Count) { throw ($parseErrors | Out-String) }
 }
 Import-Module (Join-Path $root 'windows/lib/Transport.psm1') -Force
+$ahk = @(
+    (Join-Path $env:LOCALAPPDATA 'Programs\AutoHotkey\v2\AutoHotkey64.exe'),
+    (Join-Path $env:ProgramFiles 'AutoHotkey\v2\AutoHotkey64.exe')
+) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if ($ahk) {
+    $result = Invoke-BinaryProcess -FilePath $ahk -Arguments @('/ErrorStdOut','/Validate',(Join-Path $root 'windows/paste-image.ahk'))
+    if ($result.ExitCode -ne 0) { throw ('AutoHotkey validation failed: ' + $result.StdOut + $result.StdErr) }
+    $result = Invoke-BinaryProcess -FilePath $ahk -Arguments @('/ErrorStdOut',(Join-Path $PSScriptRoot 'target-smoke.ahk'))
+    if ($result.ExitCode -ne 0) { throw ('Title resolution failed: ' + $result.StdOut + $result.StdErr) }
+    Write-Host 'PASS: AutoHotkey syntax and Remote-SSH title resolution.'
+} else {
+    Write-Host 'SKIP: AutoHotkey v2 not found in the standard install locations.'
+}
 $temporary = Join-Path $env:TEMP ('ssh-image-paste-test-' + [guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $temporary
 try {

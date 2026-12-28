@@ -48,13 +48,13 @@ The service uses a private Xauthority cookie and `-nolisten tcp`. It refuses to 
 
 ## Install on Windows
 
-Create your own `%USERPROFILE%\.ssh\config` host alias and verify `ssh myserver "echo ok"` works without a password. Confirm the server fingerprint manually on the first connection.
+Create a `%USERPROFILE%\.ssh\config` alias for each server, install the helper on each, and verify `ssh myserver "echo ok"` works without a password. Confirm the fingerprint manually on the first connection. Use the same aliases in VS Code Remote-SSH.
 
 ```powershell
 git clone https://github.com/IdKomorebi/ssh-image-paste.git
 cd ssh-image-paste
 winget install --id AutoHotkey.AutoHotkey --exact
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\install.ps1 -HostName myserver -Display :99 -Start
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\install.ps1 -Start
 ```
 
 The installer writes ignored `windows/config.ini`, creates a **SSH Image Paste** desktop shortcut, and optionally starts the hotkey. There is no main window: look for the **H** tray icon. Double-clicking again replaces the existing instance. Start the shortcut again after reboot; startup registration is not enabled.
@@ -79,7 +79,10 @@ Take a screenshot, focus the remote CLI input, and press **Alt+V**. Confirm that
 
 See [windows/config.example.ini](windows/config.example.ini). `clipboard` is the default. Optional `path` mode saves a private server-side PNG, replaces the local clipboard with its path, and sends Ctrl+V. Whether that path becomes an attachment depends on the terminal/CLI's bracketed-paste behavior.
 
-One hotkey configuration targets one fixed host; it does not detect which server is connected in the active VS Code window. It is scoped to the configured VS Code **window**, not specifically the terminal control. Use it in the correct CLI input. Switching windows during upload prevents automatic key forwarding.
+- **Automatic (default)**. With `HostName=auto`, each Alt+V resolves the active VS Code title's `[SSH: myserver]` to `myserver`. The installer skips the single-host SSH check. With no image, no valid marker or multiple markers, the hotkey passes Alt+V through without uploading.
+- **Fixed host**. Keep an existing `HostName=myserver` or install with `-HostName myserver` to check SSH at setup and always upload images to that host, including from local VS Code windows.
+
+Check the title before pasting. File and workspace names can also contain a marker. Restore the default `window.title` if a custom title hides it. The hotkey covers the entire VS Code **window** and cannot detect an additional SSH session opened inside a terminal. Focus the intended CLI input. If the active window or detected host has changed when the upload finishes, the script skips automatic key forwarding.
 
 No polling or continuous screen capture occurs. Temporary transfer PNGs are removed. The last remote clipboard image remains available until replaced or the display is stopped; path-mode images remain in `~/.cache/ssh-image-paste/images/`. CLIs sharing one display share the last image. The private X11 cookie does not isolate programs running as the same Linux user.
 
@@ -106,7 +109,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\windows-smoke.ps
 bash tests/server-smoke.sh
 ```
 
-Tests cover binary transport, quoting, installation, concurrency, exact PNG round trips, invalid input, permissions, X11 authentication, display collision refusal, and restart. GitHub Actions runs the same tests. Native attachment UI behavior remains CLI/version-specific and requires an interactive check.
+Tests cover binary transport, quoting, installation, concurrency, exact PNG round trips, invalid input, permissions, X11 authentication, display collision refusal, and restart. Windows tests also check script syntax and title parsing when AutoHotkey v2 is installed in a standard location. Native attachment UI behavior remains CLI/version-specific and requires an interactive check.
 
 After installing the server helper, run the optional end-to-end test on a free test display:
 

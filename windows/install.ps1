@@ -1,6 +1,6 @@
 [CmdletBinding(SupportsShouldProcess)]
 param(
-    [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.@-]*$')][string]$HostName,
+    [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.@-]*$')][string]$HostName = 'auto',
     [ValidatePattern('^:[0-9]+$')][string]$Display = ':99',
     [ValidateSet('clipboard','path')][string]$Mode = 'clipboard',
     [string]$RemoteHelper = '~/.local/bin/ssh-image-paste-server',
@@ -26,7 +26,8 @@ if (-not $AutoHotkeyPath -or -not (Test-Path -LiteralPath $AutoHotkeyPath)) {
 if ((Get-Item -LiteralPath $AutoHotkeyPath).VersionInfo.FileMajorPart -ne 2) { throw 'AutoHotkey v2 is required.' }
 $configPath = Join-Path $PSScriptRoot 'config.ini'
 if ((Test-Path -LiteralPath $configPath) -and -not $Force) { throw 'config.ini already exists. Use -Force to replace it intentionally.' }
-if (-not $SkipSshCheck) {
+# Auto mode has no SSH destination until the user presses Alt+V.
+if ($HostName -ne 'auto' -and -not $SkipSshCheck) {
     & ssh.exe -T -x -o BatchMode=yes -o ConnectTimeout=8 -o ClearAllForwardings=yes -o StrictHostKeyChecking=yes $HostName 'printf SSH_IMAGE_PASTE_OK'
     if ($LASTEXITCODE -ne 0) { throw 'Passwordless SSH failed. Connect once manually to verify the host key, then fix SSH keys/config.' }
 }
